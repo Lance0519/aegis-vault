@@ -275,56 +275,135 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.shield, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 10),
-                const Text('Aegis Vault'),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text('Aegis Vault', overflow: TextOverflow.ellipsis),
+                ),
               ],
             ),
             actions: [
-              IconButton(
-                tooltip: 'Password Generator (Ctrl+G)',
-                icon: const Icon(Icons.password),
-                onPressed: _openGenerator,
-              ),
-              IconButton(
-                tooltip: 'Password Health Audit',
-                icon: const Icon(Icons.health_and_safety_outlined),
-                onPressed: _showHealthDialog,
-              ),
-              IconButton(
-                tooltip: 'Password-Protected Export (CSV / XLSX)',
-                icon: const Icon(Icons.file_download_outlined),
-                onPressed: _openExportDialog,
-              ),
-              IconButton(
-                tooltip: 'Themes & Appearance',
-                icon: const Icon(Icons.palette_outlined),
-                onPressed: _openAppearanceDialog,
-              ),
-              if (widget.controller.biometricsAvailable && !widget.controller.biometricsEnabled)
+              if (isWide) ...[
                 IconButton(
-                  tooltip: 'Enable Biometric Unlock',
-                  icon: const Icon(Icons.fingerprint),
-                  onPressed: () async {
-                    final ok = await widget.controller.enableBiometrics();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(ok
-                            ? 'Hardware biometric unlock enabled.'
-                            : 'Biometric enrollment was not completed.'),
-                      ));
+                  tooltip: 'Password Generator (Ctrl+G)',
+                  icon: const Icon(Icons.password),
+                  onPressed: _openGenerator,
+                ),
+                IconButton(
+                  tooltip: 'Password Health Audit',
+                  icon: const Icon(Icons.health_and_safety_outlined),
+                  onPressed: _showHealthDialog,
+                ),
+                IconButton(
+                  tooltip: 'Password-Protected Export (CSV / XLSX)',
+                  icon: const Icon(Icons.file_download_outlined),
+                  onPressed: _openExportDialog,
+                ),
+                IconButton(
+                  tooltip: 'Themes & Appearance',
+                  icon: const Icon(Icons.palette_outlined),
+                  onPressed: _openAppearanceDialog,
+                ),
+                if (widget.controller.biometricsAvailable && !widget.controller.biometricsEnabled)
+                  IconButton(
+                    tooltip: 'Enable Biometric Unlock',
+                    icon: const Icon(Icons.fingerprint),
+                    onPressed: () async {
+                      final ok = await widget.controller.enableBiometrics();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(ok
+                              ? 'Hardware biometric unlock enabled.'
+                              : 'Biometric enrollment was not completed.'),
+                        ));
+                      }
+                    },
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: FilledButton.tonalIcon(
+                    onPressed: widget.controller.lock,
+                    icon: const Icon(Icons.lock_outline, size: 18),
+                    label: const Text('Lock'),
+                  ),
+                ),
+              ] else ...[
+                IconButton(
+                  tooltip: 'Lock Vault',
+                  icon: const Icon(Icons.lock_outline),
+                  onPressed: widget.controller.lock,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Vault Tools & Settings',
+                  onSelected: (value) async {
+                    switch (value) {
+                      case 'generator':
+                        _openGenerator();
+                      case 'health':
+                        await _showHealthDialog();
+                      case 'export':
+                        _openExportDialog();
+                      case 'themes':
+                        _openAppearanceDialog();
+                      case 'biometrics':
+                        final ok = await widget.controller.enableBiometrics();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(ok
+                                ? 'Hardware biometric unlock enabled.'
+                                : 'Biometric enrollment was not completed.'),
+                          ));
+                        }
                     }
                   },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'generator',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.password),
+                        title: Text('Password Generator'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'health',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.health_and_safety_outlined),
+                        title: Text('Security Health Audit'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'export',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.file_download_outlined),
+                        title: Text('Encrypted Export (CSV / XLSX)'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'themes',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.palette_outlined),
+                        title: Text('Themes & Appearance'),
+                      ),
+                    ),
+                    if (widget.controller.biometricsAvailable &&
+                        !widget.controller.biometricsEnabled)
+                      const PopupMenuItem(
+                        value: 'biometrics',
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(Icons.fingerprint),
+                          title: Text('Enable Biometric Unlock'),
+                        ),
+                      ),
+                  ],
                 ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: FilledButton.tonalIcon(
-                  onPressed: widget.controller.lock,
-                  icon: const Icon(Icons.lock_outline, size: 18),
-                  label: const Text('Lock'),
-                ),
-              ),
+              ],
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(

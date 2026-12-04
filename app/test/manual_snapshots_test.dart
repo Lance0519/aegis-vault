@@ -13,7 +13,45 @@ import 'package:aegis_vault/features/tools/password_generator_dialog.dart';
 import 'package:aegis_vault/features/vault/vault_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Future<void> _loadRealFontsForSnapshots() async {
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+      '${Platform.environment['USERPROFILE'] ?? ''}\\scoop\\apps\\flutter\\current';
+  final fontDir = '$flutterRoot${Platform.pathSeparator}bin${Platform.pathSeparator}cache'
+      '${Platform.pathSeparator}artifacts${Platform.pathSeparator}material_fonts';
+
+  Future<void> loadFamily(String family, List<String> paths) async {
+    final loader = FontLoader(family);
+    var loadedAny = false;
+    for (final path in paths) {
+      final file = File(path);
+      if (file.existsSync()) {
+        final bytes = file.readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+        loadedAny = true;
+      }
+    }
+    if (loadedAny) {
+      await loader.load();
+    }
+  }
+
+  await loadFamily('Roboto', [
+    '$fontDir${Platform.pathSeparator}roboto-regular.ttf',
+    '$fontDir${Platform.pathSeparator}roboto-medium.ttf',
+    '$fontDir${Platform.pathSeparator}roboto-bold.ttf',
+  ]);
+  await loadFamily('MaterialIcons', [
+    '$fontDir${Platform.pathSeparator}materialicons-regular.otf',
+  ]);
+  await loadFamily('monospace', [
+    r'C:\Windows\Fonts\consola.ttf',
+    r'C:\Windows\Fonts\consolab.ttf',
+    '$fontDir${Platform.pathSeparator}roboto-regular.ttf',
+  ]);
+}
 
 const _desktopSize = Size(1280, 800);
 const _mobileSize = Size(390, 844);
@@ -94,12 +132,18 @@ Future<void> _captureWidget(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
+  final baseTheme = AegisTheme.build(preset);
+  final themed = baseTheme.copyWith(
+    textTheme: baseTheme.textTheme.apply(fontFamily: 'Roboto'),
+    primaryTextTheme: baseTheme.primaryTextTheme.apply(fontFamily: 'Roboto'),
+  );
+
   await tester.pumpWidget(
     RepaintBoundary(
       key: boundaryKey,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AegisTheme.build(preset),
+        theme: themed,
         home: child,
       ),
     ),
@@ -127,6 +171,11 @@ Future<void> _captureWidget(
 }
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await _loadRealFontsForSnapshots();
+  });
+
   testWidgets('Render & snapshot Setup Vault (Desktop & Mobile)', (tester) async {
     final ctrl = VaultController.demo(initialStatus: VaultStatus.uninitialized);
     await _captureWidget(
