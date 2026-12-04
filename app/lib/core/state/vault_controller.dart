@@ -92,7 +92,7 @@ class VaultController extends ChangeNotifier {
     final dir = await getApplicationSupportDirectory();
     final vaultFile = File('${dir.path}${Platform.pathSeparator}aegis_vault.redb');
     _dbPath = vaultFile.path;
-    _exportDir = '${dir.path}${Platform.pathSeparator}exports';
+    _exportDir = await _resolveUserExportDir(dir);
 
     if (await vaultFile.exists()) {
       try {
@@ -342,7 +342,7 @@ class VaultController extends ChangeNotifier {
         .replaceAll('-', '')
         .split('.')
         .first;
-    final ext = format == 'csv' ? 'csv.zip' : 'xlsx.zip';
+    final ext = format == 'csv' ? 'csv.zip' : 'xlsx';
     final outputPath = '${exportFolder.path}${Platform.pathSeparator}aegis-export-$stamp.$ext';
     final handle = _handle!;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -494,6 +494,36 @@ class VaultController extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  Future<String> _resolveUserExportDir(Directory fallbackDir) async {
+    try {
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        final downloads = await getDownloadsDirectory();
+        if (downloads != null) {
+          return '${downloads.path}${Platform.pathSeparator}AegisVault';
+        }
+      } else if (Platform.isAndroid) {
+        final publicDownload = Directory('/storage/emulated/0/Download/AegisVault');
+        try {
+          if (!await publicDownload.exists()) {
+            await publicDownload.create(recursive: true);
+          }
+          return publicDownload.path;
+        } catch (_) {
+          final extDir = await getExternalStorageDirectory();
+          if (extDir != null) {
+            return '${extDir.path}${Platform.pathSeparator}Exports';
+          }
+        }
+      } else if (Platform.isIOS) {
+        final docs = await getApplicationDocumentsDirectory();
+        return '${docs.path}${Platform.pathSeparator}Exports';
+      }
+    } catch (_) {
+      // Fall back cleanly if OS directory lookup fails.
+    }
+    return '${fallbackDir.path}${Platform.pathSeparator}exports';
   }
 
   void _refreshSummaries() {

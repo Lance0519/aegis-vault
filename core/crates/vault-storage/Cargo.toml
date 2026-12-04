@@ -8,6 +8,8 @@ rust-version.workspace = true
 [dependencies]
 chrono.workspace = true
 csv.workspace = true
+ms-offcrypto-writer = "1.0.7"
+rand09 = { package = "rand", version = "0.9" }
 redb.workspace = true
 rust_xlsxwriter.workspace = true
 serde.workspace = true
@@ -19,4 +21,5 @@ zeroize.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+office-crypto = "0.4"
 tempfile = "3.14"

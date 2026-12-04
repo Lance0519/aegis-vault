@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/models/vault_models.dart';
 import '../../core/state/vault_controller.dart';
@@ -114,8 +117,11 @@ class _ProtectedExportDialogState extends State<ProtectedExportDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Exported $_exportedCount accounts into an AES-256 password-protected archive. '
-                'No unencrypted CSV/XLSX file was written to disk.',
+                _format == 'xlsx'
+                    ? 'Exported $_exportedCount accounts into a native AES-256 password-protected Excel (.xlsx) workbook. '
+                        'Double-click it in Excel or LibreOffice and enter your Export Password to open.'
+                    : 'Exported $_exportedCount accounts into an AES-256 password-protected CSV archive (.csv.zip). '
+                        'Open with 7-Zip, WinRAR, or macOS Archive Utility using your Export Password.',
               ),
               const SizedBox(height: 12),
               Container(
@@ -133,6 +139,21 @@ class _ProtectedExportDialogState extends State<ProtectedExportDialog> {
           ),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: _savedPath!));
+            },
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy Path'),
+          ),
+          if (Platform.isWindows)
+            OutlinedButton.icon(
+              onPressed: () {
+                Process.run('explorer.exe', ['/select,', _savedPath!]);
+              },
+              icon: const Icon(Icons.folder_open, size: 16),
+              label: const Text('Show in Explorer'),
+            ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Done'),
@@ -160,8 +181,8 @@ class _ProtectedExportDialogState extends State<ProtectedExportDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Exports are encrypted in RAM into an AES-256 password-protected ZIP archive. '
-                'Zero plaintext files touch disk.',
+                'Excel (.xlsx) uses native Microsoft Office AES-256 password encryption and opens directly in Excel/LibreOffice. '
+                'CSV (.csv.zip) uses WinZip AES-256 (open with 7-Zip/WinRAR/macOS). Zero plaintext files touch disk.',
               ),
               const SizedBox(height: 14),
               SegmentedButton<String>(
@@ -169,7 +190,7 @@ class _ProtectedExportDialogState extends State<ProtectedExportDialog> {
                   ButtonSegment(
                     value: 'xlsx',
                     icon: Icon(Icons.table_chart_outlined),
-                    label: Text('Excel (.xlsx.zip)'),
+                    label: Text('Excel (.xlsx)'),
                   ),
                   ButtonSegment(
                     value: 'csv',

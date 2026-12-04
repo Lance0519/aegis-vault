@@ -223,7 +223,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let db_path = dir.path().join("export.redb");
         let csv_zip = dir.path().join("accounts.csv.zip");
-        let xlsx_zip = dir.path().join("accounts.xlsx.zip");
+        let xlsx_path = dir.path().join("accounts.xlsx");
         let now = 1_700_000_000_000i64;
         let master = "Glacier-Lantern-Cobalt-99!";
         let export_pw = "Quartz-Harbor-Falcon-77!";
@@ -290,27 +290,50 @@ mod tests {
         assert!(csv_text.contains("'=FormulaBank")); // CSV formula injection neutralized!
         assert!(csv_text.contains("SuperSecret!99"));
 
-        // 4. Valid XLSX AES-256 ZIP export: zero plaintext on disk, decrypts to valid XLSX zip
+        // 4. Native ECMA-376 Agile Encrypted XLSX export: zero plaintext on disk,
+        //    decrypts with Microsoft Office crypto and contains real worksheet XML + credentials!
         let count_xlsx = session
             .export_protected_archive(
                 master,
                 None,
                 export_pw,
-                ExportFormat::XlsxZip,
-                &xlsx_zip,
+                ExportFormat::Xlsx,
+                &xlsx_path,
                 now + 400,
             )
             .unwrap();
         assert_eq!(count_xlsx, 1);
 
-        let raw_xlsx_zip = std::fs::read(&xlsx_zip).unwrap();
-        assert!(!String::from_utf8_lossy(&raw_xlsx_zip).contains("SuperSecret!99"));
+        let raw_xlsx_encrypted = std::fs::read(&xlsx_path).unwrap();
+        assert!(!String::from_utf8_lossy(&raw_xlsx_encrypted).contains("SuperSecret!99"));
+        assert!(!String::from_utf8_lossy(&raw_xlsx_encrypted).contains("alice@bank.org"));
 
-        let mut xarchive = zip::ZipArchive::new(std::fs::File::open(&xlsx_zip).unwrap()).unwrap();
-        let mut xentry = xarchive.by_index_decrypt(0, export_pw.as_bytes()).unwrap();
-        let mut xlsx_bytes = Vec::new();
-        xentry.read_to_end(&mut xlsx_bytes).unwrap();
-        // XLSX files are OOXML zip containers starting with PK\x03\x04
-        assert!(xlsx_bytes.starts_with(b"PK\x03\x04"));
+        // Wrong password must fail decryption or yield unreadable ciphertext (never valid OOXML/plaintext)
+        if let Ok(wrong_bytes) =
+            office_crypto::decrypt_from_bytes(raw_xlsx_encrypted.clone(), "Wrong-Pass-999!")
+        {
+            assert!(!wrong_bytes.starts_with(b"PK\x03\x04"));
+            assert!(!String::from_utf8_lossy(&wrong_bytes).contains("SuperSecret!99"));
+        }
+
+        // Correct password decrypts to a valid OOXML workbook containing our exact account rows
+        let decrypted_xlsx = office_crypto::decrypt_from_bytes(raw_xlsx_encrypted, export_pw)
+            .expect("ECMA-376 Agile decryption must succeed with export_pw");
+        assert!(decrypted_xlsx.starts_with(b"PK\x03\x04"));
+
+        let mut ooxml = zip::ZipArchive::new(std::io::Cursor::new(decrypted_xlsx)).unwrap();
+        let mut combined_xml = String::new();
+        for i in 0..ooxml.len() {
+            let mut entry = ooxml.by_index(i).unwrap();
+            if entry.name().ends_with(".xml") {
+                let mut part = String::new();
+                entry.read_to_string(&mut part).unwrap();
+                combined_xml.push_str(&part);
+            }
+        }
+        assert!(combined_xml.contains("Aegis Vault Accounts"));
+        assert!(combined_xml.contains("=FormulaBank"));
+        assert!(combined_xml.contains("alice@bank.org"));
+        assert!(combined_xml.contains("SuperSecret!99"));
     }
 }

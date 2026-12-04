@@ -1,9 +1,10 @@
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 
 use chrono::{DateTime, Utc};
-use rust_xlsxwriter::{Color, Format, Workbook};
+use ms_offcrypto_writer::Ecma376AgileWriter;
+use rust_xlsxwriter::{Color, Format, FormatPattern, Workbook};
 use vault_crypto::enforce_master_password_policy;
 use zeroize::Zeroizing;
 use zip::{write::SimpleFileOptions, AesMode, CompressionMethod, ZipWriter};
@@ -15,15 +16,18 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportFormat {
+    /// AES-256 password-protected `.csv.zip` archive (UTF-8 with BOM for Excel compatibility).
     CsvZip,
-    XlsxZip,
+    /// Native Microsoft Office ECMA-376 Agile Encrypted `.xlsx` workbook (AES-256-CBC + SHA-512).
+    /// Opens directly in Microsoft Excel / LibreOffice with a native password prompt.
+    Xlsx,
 }
 
 impl ExportFormat {
     pub fn parse(raw: &str) -> Result<Self, StorageError> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "csv" | "csv_zip" => Ok(Self::CsvZip),
-            "xlsx" | "xlsx_zip" | "excel" => Ok(Self::XlsxZip),
+            "xlsx" | "xlsx_zip" | "excel" => Ok(Self::Xlsx),
             _ => Err(StorageError::Serialization(
                 "unsupported export format; expected 'csv' or 'xlsx'".to_string(),
             )),
@@ -112,41 +116,43 @@ fn sanitize_csv_metadata(value: &str) -> String {
 }
 
 fn build_csv_bytes(rows: &[ExportRow]) -> Result<Zeroizing<Vec<u8>>, StorageError> {
-    let mut wtr = csv::Writer::from_writer(Vec::new());
-    wtr.write_record([
-        "Title",
-        "Kind",
-        "Username",
-        "Password",
-        "URLs",
-        "Folder",
-        "Tags",
-        "Favorite",
-        "Notes",
-        "Updated At (UTC)",
-    ])
-    .map_err(|e| StorageError::Serialization(e.to_string()))?;
-
-    for row in rows {
+    // Prefix UTF-8 BOM so Excel displays international characters properly.
+    let mut buf = vec![0xEF, 0xBB, 0xBF];
+    {
+        let mut wtr = csv::Writer::from_writer(&mut buf);
         wtr.write_record([
-            sanitize_csv_metadata(&row.title),
-            row.kind.to_string(),
-            sanitize_csv_metadata(&row.username),
-            row.password.clone(),
-            sanitize_csv_metadata(&row.urls),
-            sanitize_csv_metadata(&row.folder),
-            sanitize_csv_metadata(&row.tags),
-            row.favorite.to_string(),
-            sanitize_csv_metadata(&row.notes),
-            row.updated_at.clone(),
+            "Title",
+            "Kind",
+            "Username",
+            "Password",
+            "URLs",
+            "Folder",
+            "Tags",
+            "Favorite",
+            "Notes",
+            "Updated At (UTC)",
         ])
         .map_err(|e| StorageError::Serialization(e.to_string()))?;
-    }
 
-    let bytes = wtr
-        .into_inner()
-        .map_err(|e| StorageError::Serialization(e.to_string()))?;
-    Ok(Zeroizing::new(bytes))
+        for row in rows {
+            wtr.write_record([
+                sanitize_csv_metadata(&row.title),
+                row.kind.to_string(),
+                sanitize_csv_metadata(&row.username),
+                row.password.clone(),
+                sanitize_csv_metadata(&row.urls),
+                sanitize_csv_metadata(&row.folder),
+                sanitize_csv_metadata(&row.tags),
+                row.favorite.to_string(),
+                sanitize_csv_metadata(&row.notes),
+                row.updated_at.clone(),
+            ])
+            .map_err(|e| StorageError::Serialization(e.to_string()))?;
+        }
+        wtr.flush()
+            .map_err(|e| StorageError::Serialization(e.to_string()))?;
+    }
+    Ok(Zeroizing::new(buf))
 }
 
 fn build_xlsx_bytes(rows: &[ExportRow]) -> Result<Zeroizing<Vec<u8>>, StorageError> {
@@ -159,6 +165,7 @@ fn build_xlsx_bytes(rows: &[ExportRow]) -> Result<Zeroizing<Vec<u8>>, StorageErr
     let header_format = Format::new()
         .set_bold()
         .set_font_color(Color::White)
+        .set_pattern(FormatPattern::Solid)
         .set_background_color(Color::RGB(0x1E293B));
 
     let headers = [
@@ -214,7 +221,9 @@ fn build_xlsx_bytes(rows: &[ExportRow]) -> Result<Zeroizing<Vec<u8>>, StorageErr
     Ok(Zeroizing::new(bytes))
 }
 
-/// Builds CSV or XLSX strictly in zeroized RAM and writes it directly into an AES-256 encrypted ZIP.
+/// Builds CSV or XLSX strictly in zeroized RAM and writes it encrypted directly to `output_path`.
+/// - `ExportFormat::Xlsx`: Native MS-OFFCRYPTO ECMA-376 Agile Encrypted `.xlsx` (AES-256-CBC + SHA-512).
+/// - `ExportFormat::CsvZip`: WinZip AES-256 encrypted `.csv.zip`.
 pub(crate) fn write_password_protected_export(
     rows: &[ExportRow],
     format: ExportFormat,
@@ -223,23 +232,44 @@ pub(crate) fn write_password_protected_export(
 ) -> Result<(), StorageError> {
     enforce_master_password_policy(export_password, &[])?;
 
-    let (inner_name, inner_bytes) = match format {
-        ExportFormat::CsvZip => ("aegis_vault_accounts.csv", build_csv_bytes(rows)?),
-        ExportFormat::XlsxZip => ("aegis_vault_accounts.xlsx", build_xlsx_bytes(rows)?),
-    };
+    match format {
+        ExportFormat::Xlsx => {
+            let xlsx_bytes = build_xlsx_bytes(rows)?;
+            let file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(output_path)
+                .map_err(|e| StorageError::Database(e.to_string()))?;
 
-    let file = File::create(output_path).map_err(|e| StorageError::Database(e.to_string()))?;
-    let mut zip = ZipWriter::new(file);
-    let options = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .with_aes_encryption(AesMode::Aes256, export_password);
+            let mut rng = rand09::rng();
+            let mut writer = Ecma376AgileWriter::create(&mut rng, export_password, file)
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            writer
+                .write_all(&xlsx_bytes)
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            writer
+                .finalize()
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+        }
+        ExportFormat::CsvZip => {
+            let csv_bytes = build_csv_bytes(rows)?;
+            let file =
+                File::create(output_path).map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut zip = ZipWriter::new(file);
+            let options = SimpleFileOptions::default()
+                .compression_method(CompressionMethod::Deflated)
+                .with_aes_encryption(AesMode::Aes256, export_password);
 
-    zip.start_file(inner_name, options)
-        .map_err(|e| StorageError::Serialization(e.to_string()))?;
-    zip.write_all(&inner_bytes)
-        .map_err(|e| StorageError::Serialization(e.to_string()))?;
-    zip.finish()
-        .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            zip.start_file("aegis_vault_accounts.csv", options)
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            zip.write_all(&csv_bytes)
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            zip.finish()
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+        }
+    }
 
     Ok(())
 }

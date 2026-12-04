@@ -92,10 +92,10 @@ Click the **Palette** icon in the toolbar to switch themes at any time. Your the
 
 Click the **Download** icon in the toolbar to export your accounts for backup or spreadsheet review. **Aegis Vault never writes an unencrypted CSV or Excel file to disk.**
 
-1. Choose **Excel (`.xlsx.zip`)** *(recommended — preserves all special characters verbatim without spreadsheet formula risk)* or **CSV (`.csv.zip`)** *(metadata cells are automatically sanitized against CSV formula injection)*.
+1. Choose **Excel (`.xlsx`)** *(recommended — native Microsoft Office ECMA-376 Agile AES-256 password encryption; opens directly in Excel & LibreOffice with a password prompt and preserves all special characters verbatim)* or **CSV (`.csv.zip`)** *(WinZip AES-256 encrypted archive with UTF-8 BOM and formula-injection sanitization; open with 7-Zip, WinRAR, or macOS Archive Utility)*.
 2. **Re-enter your Master Password** to authorize the export.
 3. Set a strong **Export Archive Password** (12+ characters; click the sparkle icon to generate a Diceware passphrase).
-4. Click **Encrypt & Export** — Aegis Vault builds the CSV/XLSX strictly in zeroized RAM and writes an **AES-256 encrypted ZIP archive**.
+4. Click **Encrypt & Export** — exports are saved directly to your **Downloads/AegisVault** folder with zero plaintext temp files ever written to disk.
 
 ![Password-Protected Export Dialog](manual/snapshots/11_protected_export_desktop.png?raw=true&v=2)
 
