@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-core:
+    name: Rust Core (clippy + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run strict clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run Rust workspace tests
+        run: cargo test --workspace --locked
+
+  flutter-windows-ffi:
+    name: Flutter + Live Rust FFI Tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: Build Rust vault_ffi.dll
+        working-directory: core
+        run: cargo build --release -p vault-ffi --locked
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Flutter pub get & analyze
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+      - name: Run live Dart <-> Rust FFI tests
+        working-directory: app
+        run: flutter test --reporter expanded

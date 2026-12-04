@@ -1,0 +1,20 @@
+# IDE
+.idea/
+
+# Rust
+core/target/
+**/*.rs.bk
+
+# Flutter / Dart
+app/.dart_tool/
+app/.packages
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+
+# Local encrypted vaults & secrets (NEVER commit!)
+*.redb
+*.aegisvault
+*.key
+.env
+.env.*
