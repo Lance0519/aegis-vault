@@ -10,11 +10,11 @@ Local-first, zero-knowledge password & account vault for **Windows, Android, and
 
 | Windows Desktop (Obsidian Shield + Clipboard Countdown) | Mobile (Daylight Vault Theme) |
 |---|---|
-| ![Vault Home Desktop](docs/manual/snapshots/04_vault_home_desktop.png) | ![Vault Home Mobile Light](docs/manual/snapshots/04_vault_home_mobile_light.png) |
+| ![Vault Home Desktop](docs/manual/snapshots/04_vault_home_desktop.png?raw=true&v=2) | ![Vault Home Mobile Light](docs/manual/snapshots/04_vault_home_mobile_light.png?raw=true&v=2) |
 
 | 4 Built-In Themes (High-Contrast Tactical Preview) | Password-Protected CSV / XLSX Export (AES-256) |
 |---|---|
-| ![Themes and Appearance](docs/manual/snapshots/10_theme_appearance_desktop.png) | ![Protected Export](docs/manual/snapshots/11_protected_export_desktop.png) |
+| ![Themes and Appearance](docs/manual/snapshots/10_theme_appearance_desktop.png?raw=true&v=2) | ![Protected Export](docs/manual/snapshots/11_protected_export_desktop.png?raw=true&v=2) |
 
 See all 9 desktop & mobile walkthrough screenshots in **[docs/USER_MANUAL.md](docs/USER_MANUAL.md)**.
 

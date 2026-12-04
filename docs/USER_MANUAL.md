@@ -31,7 +31,7 @@ When you open Aegis Vault for the first time, create a strong **Master Password*
 
 | Windows Desktop | Mobile (Android / iOS) |
 |---|---|
-| ![Setup Vault Desktop](manual/snapshots/01_setup_vault_desktop.png) | ![Setup Vault Mobile](manual/snapshots/01_setup_vault_mobile.png) |
+| ![Setup Vault Desktop](manual/snapshots/01_setup_vault_desktop.png?raw=true&v=2) | ![Setup Vault Mobile](manual/snapshots/01_setup_vault_mobile.png?raw=true&v=2) |
 
 ---
 
@@ -45,7 +45,7 @@ Aegis Vault automatically locks after **2 minutes of inactivity** or immediately
 
 | Windows Desktop (Obsidian Shield) | Mobile (Stealth OLED) |
 |---|---|
-| ![Lock Screen Desktop](manual/snapshots/03_lock_screen_desktop.png) | ![Lock Screen Mobile](manual/snapshots/03_lock_screen_mobile.png) |
+| ![Lock Screen Desktop](manual/snapshots/03_lock_screen_desktop.png?raw=true&v=2) | ![Lock Screen Mobile](manual/snapshots/03_lock_screen_mobile.png?raw=true&v=2) |
 
 ---
 
@@ -62,7 +62,7 @@ Aegis Vault automatically locks after **2 minutes of inactivity** or immediately
 
 | Windows Split-Pane & Clipboard Countdown | Mobile Daylight Vault Theme |
 |---|---|
-| ![Vault Home Desktop](manual/snapshots/04_vault_home_desktop.png) | ![Vault Home Mobile Light](manual/snapshots/04_vault_home_mobile_light.png) |
+| ![Vault Home Desktop](manual/snapshots/04_vault_home_desktop.png?raw=true&v=2) | ![Vault Home Mobile Light](manual/snapshots/04_vault_home_mobile_light.png?raw=true&v=2) |
 
 ---
 
@@ -70,7 +70,7 @@ Aegis Vault automatically locks after **2 minutes of inactivity** or immediately
 
 Use the built-in generator (toolbar key icon or `Ctrl+G`) to create unique 20–64 character passwords for every website. It uses unbiased OS CSPRNG rejection sampling and lets you exclude ambiguous characters (`I`, `l`, `1`, `O`, `0`).
 
-![Password Generator Mobile](manual/snapshots/07_password_generator_mobile.png)
+![Password Generator Mobile](manual/snapshots/07_password_generator_mobile.png?raw=true&v=2)
 
 ---
 
@@ -84,7 +84,7 @@ Click the **Palette** icon in the toolbar to switch themes at any time. Your the
 4. **High-Contrast Tactical** — WCAG AAA contrast with bold 2px focus borders.
 5. **Follow System Light / Dark Mode** — Automatically adapts to your OS theme.
 
-![Appearance and Themes](manual/snapshots/10_theme_appearance_desktop.png)
+![Appearance and Themes](manual/snapshots/10_theme_appearance_desktop.png?raw=true&v=2)
 
 ---
 
@@ -97,7 +97,7 @@ Click the **Download** icon in the toolbar to export your accounts for backup or
 3. Set a strong **Export Archive Password** (12+ characters; click the sparkle icon to generate a Diceware passphrase).
 4. Click **Encrypt & Export** — Aegis Vault builds the CSV/XLSX strictly in zeroized RAM and writes an **AES-256 encrypted ZIP archive**.
 
-![Password-Protected Export Dialog](manual/snapshots/11_protected_export_desktop.png)
+![Password-Protected Export Dialog](manual/snapshots/11_protected_export_desktop.png?raw=true&v=2)
 
 > [!TIP]
 > Open the exported `.zip` file with **7-Zip**, **Windows 11 Explorer**, or **macOS/mobile archive tools** using your Export Archive Password. After reviewing or importing the file, securely delete any extracted copy.
