@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import '../../core/models/vault_models.dart';
 import '../../core/state/vault_controller.dart';
+import '../../core/theme/theme_controller.dart';
+import '../settings/appearance_sheet.dart';
 
 class SetupVaultScreen extends StatefulWidget {
   final VaultController controller;
-  const SetupVaultScreen({super.key, required this.controller});
+  final ThemeController? themeController;
+  const SetupVaultScreen({
+    super.key,
+    required this.controller,
+    this.themeController,
+  });
 
   @override
   State<SetupVaultScreen> createState() => _SetupVaultScreenState();
@@ -154,6 +161,22 @@ class _SetupVaultScreenState extends State<SetupVaultScreen> {
     };
 
     return Scaffold(
+      appBar: widget.themeController != null
+          ? AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              actions: [
+                IconButton(
+                  tooltip: 'Themes & Appearance',
+                  icon: const Icon(Icons.palette_outlined),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => AppearanceDialog(themeController: widget.themeController!),
+                  ),
+                ),
+              ],
+            )
+          : null,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

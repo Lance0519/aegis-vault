@@ -68,8 +68,14 @@ class _AegisVaultAppState extends State<AegisVaultApp> with WidgetsBindingObserv
                 VaultStatus.loading => const Scaffold(
                     body: Center(child: CircularProgressIndicator()),
                   ),
-                VaultStatus.uninitialized => SetupVaultScreen(controller: _controller),
-                VaultStatus.locked => LockScreen(controller: _controller),
+                VaultStatus.uninitialized => SetupVaultScreen(
+                    controller: _controller,
+                    themeController: _themeController,
+                  ),
+                VaultStatus.locked => LockScreen(
+                    controller: _controller,
+                    themeController: _themeController,
+                  ),
                 VaultStatus.unlocked => VaultHomeScreen(
                     controller: _controller,
                     themeController: _themeController,
