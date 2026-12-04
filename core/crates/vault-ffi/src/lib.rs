@@ -10,7 +10,7 @@ use vault_crypto::{
     evaluate_password_strength, generate_passphrase, generate_password, AccountSecretKey,
     KdfParams, PasswordGeneratorConfig, RecoveryKey,
 };
-use vault_storage::{SecurityPolicy, VaultItemPayload, VaultSession};
+use vault_storage::{ExportFormat, SecurityPolicy, VaultItemPayload, VaultSession};
 use zeroize::Zeroize;
 
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
@@ -524,6 +524,77 @@ pub extern "C" fn aegis_vault_export_backup(handle: u64, now_ms: i64) -> *mut c_
     };
     match session.export_encrypted_backup(now_ms) {
         Ok(backup) => ok_json(backup),
+        Err(e) => err_json(e.to_string()),
+    }
+}
+
+/// Re-authenticates the Master Password and exports all active accounts to an
+/// AES-256 password-protected `.csv.zip` or `.xlsx.zip` archive.
+///
+/// # Safety
+/// `master_password`, `export_password`, `format`, and `output_path` must be valid, non-null,
+/// NUL-terminated UTF-8 C strings; `account_secret_key` may be null or a valid UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn aegis_vault_export_protected(
+    handle: u64,
+    master_password: *const c_char,
+    account_secret_key: *const c_char,
+    export_password: *const c_char,
+    format: *const c_char,
+    output_path: *const c_char,
+    now_ms: i64,
+) -> *mut c_char {
+    let master = match read_c_str(master_password) {
+        Ok(s) => s,
+        Err(e) => return err_json(e),
+    };
+    let parsed_sk = match read_opt_c_str(account_secret_key) {
+        Ok(Some(sk_str)) => match AccountSecretKey::parse(sk_str) {
+            Ok(sk) => Some(sk),
+            Err(e) => return err_json(e.to_string()),
+        },
+        Ok(None) => None,
+        Err(e) => return err_json(e),
+    };
+    let exp_pw = match read_c_str(export_password) {
+        Ok(s) => s,
+        Err(e) => return err_json(e),
+    };
+    let fmt_str = match read_c_str(format) {
+        Ok(s) => s,
+        Err(e) => return err_json(e),
+    };
+    let fmt = match ExportFormat::parse(fmt_str) {
+        Ok(f) => f,
+        Err(e) => return err_json(e.to_string()),
+    };
+    let out_path = match read_c_str(output_path) {
+        Ok(s) => s,
+        Err(e) => return err_json(e),
+    };
+
+    let mut map = match sessions().lock() {
+        Ok(m) => m,
+        Err(_) => return err_json("session lock poisoned"),
+    };
+    let session = match map.get_mut(&handle) {
+        Some(s) => s,
+        None => return err_json("invalid vault handle"),
+    };
+
+    match session.export_protected_archive(
+        master,
+        parsed_sk.as_ref(),
+        exp_pw,
+        fmt,
+        out_path,
+        now_ms,
+    ) {
+        Ok(count) => ok_json(serde_json::json!({
+            "exported_count": count,
+            "output_path": out_path,
+            "format": fmt_str
+        })),
         Err(e) => err_json(e.to_string()),
     }
 }

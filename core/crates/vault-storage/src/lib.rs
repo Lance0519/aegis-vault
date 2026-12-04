@@ -1,8 +1,10 @@
 pub mod error;
+pub mod export;
 pub mod models;
 pub mod store;
 
 pub use error::StorageError;
+pub use export::ExportFormat;
 pub use models::{
     ApiKeyFields, CardFields, EncryptedVaultBackup, IdentityFields, ItemSummary, LockoutState,
     LoginFields, PasswordHealthReport, PasswordHistoryEntry, SecurityPolicy, StoredEncryptedRecord,
@@ -212,5 +214,103 @@ mod tests {
         assert_eq!(report.reused_groups.len(), 1);
         assert!(report.reused_groups[0].contains(&id1));
         assert!(report.reused_groups[0].contains(&id2));
+    }
+
+    #[test]
+    fn password_protected_csv_and_xlsx_exports_require_reauth_and_encrypt_with_aes256() {
+        use std::io::Read;
+
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("export.redb");
+        let csv_zip = dir.path().join("accounts.csv.zip");
+        let xlsx_zip = dir.path().join("accounts.xlsx.zip");
+        let now = 1_700_000_000_000i64;
+        let master = "Glacier-Lantern-Cobalt-99!";
+        let export_pw = "Quartz-Harbor-Falcon-77!";
+
+        let (mut session, _rk) =
+            VaultSession::create_new(&db_path, master, None, test_kdf(), now).unwrap();
+
+        session
+            .upsert_item(
+                None,
+                sample_login("=FormulaBank", "alice@bank.org", "SuperSecret!99"),
+                now + 100,
+            )
+            .unwrap();
+
+        // 1. Wrong Master Password rejected on re-auth
+        assert!(matches!(
+            session.export_protected_archive(
+                "Wrong-Master-Pass-00!",
+                None,
+                export_pw,
+                ExportFormat::CsvZip,
+                &csv_zip,
+                now + 200
+            ),
+            Err(StorageError::Crypto(_))
+        ));
+
+        // 2. Weak Export Password rejected
+        assert!(matches!(
+            session.export_protected_archive(
+                master,
+                None,
+                "123456",
+                ExportFormat::CsvZip,
+                &csv_zip,
+                now + 250
+            ),
+            Err(StorageError::Crypto(_))
+        ));
+
+        // 3. Valid CSV AES-256 ZIP export: zero plaintext on disk, decrypts cleanly with export_pw
+        let count_csv = session
+            .export_protected_archive(
+                master,
+                None,
+                export_pw,
+                ExportFormat::CsvZip,
+                &csv_zip,
+                now + 300,
+            )
+            .unwrap();
+        assert_eq!(count_csv, 1);
+
+        let raw_csv_zip = std::fs::read(&csv_zip).unwrap();
+        let raw_lossy = String::from_utf8_lossy(&raw_csv_zip);
+        assert!(!raw_lossy.contains("SuperSecret!99"));
+        assert!(!raw_lossy.contains("alice@bank.org"));
+
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&csv_zip).unwrap()).unwrap();
+        let mut entry = archive.by_index_decrypt(0, export_pw.as_bytes()).unwrap();
+        let mut csv_text = String::new();
+        entry.read_to_string(&mut csv_text).unwrap();
+        assert!(csv_text.contains("'=FormulaBank")); // CSV formula injection neutralized!
+        assert!(csv_text.contains("SuperSecret!99"));
+
+        // 4. Valid XLSX AES-256 ZIP export: zero plaintext on disk, decrypts to valid XLSX zip
+        let count_xlsx = session
+            .export_protected_archive(
+                master,
+                None,
+                export_pw,
+                ExportFormat::XlsxZip,
+                &xlsx_zip,
+                now + 400,
+            )
+            .unwrap();
+        assert_eq!(count_xlsx, 1);
+
+        let raw_xlsx_zip = std::fs::read(&xlsx_zip).unwrap();
+        assert!(!String::from_utf8_lossy(&raw_xlsx_zip).contains("SuperSecret!99"));
+
+        let mut xarchive = zip::ZipArchive::new(std::fs::File::open(&xlsx_zip).unwrap()).unwrap();
+        let mut xentry = xarchive.by_index_decrypt(0, export_pw.as_bytes()).unwrap();
+        let mut xlsx_bytes = Vec::new();
+        xentry.read_to_end(&mut xlsx_bytes).unwrap();
+        // XLSX files are OOXML zip containers starting with PK\x03\x04
+        assert!(xlsx_bytes.starts_with(b"PK\x03\x04"));
     }
 }

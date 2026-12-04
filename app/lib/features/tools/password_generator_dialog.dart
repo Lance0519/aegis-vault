@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/state/vault_controller.dart';
+import '../../core/theme/aegis_theme.dart';
+import '../../core/theme/color_coded_secret.dart';
 
 class PasswordGeneratorDialog extends StatefulWidget {
   final VaultController controller;
@@ -47,13 +49,10 @@ class _PasswordGeneratorDialogState extends State<PasswordGeneratorDialog> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.black26,
+                color: AegisSemanticColors.of(context).secretContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: SelectableText(
-                _generated,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 16),
-              ),
+              child: ColorCodedSecretText(secret: _generated, fontSize: 16),
             ),
             const SizedBox(height: 16),
             Row(

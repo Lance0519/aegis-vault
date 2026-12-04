@@ -86,17 +86,21 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Build Flutter Android APK
+      - name: Build Flutter Android APKs (Universal + Per-ABI Optimized)
         working-directory: app
         run: |
           flutter pub get
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk ../aegis-vault-android.apk
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../aegis-vault-android-arm64-v8a.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: aegis-vault-android.apk
+          path: |
+            aegis-vault-android.apk
+            aegis-vault-android-arm64-v8a.apk
 
   publish-release:
     name: Publish GitHub Release
@@ -121,4 +125,5 @@ jobs:
           files: |
             release-artifacts/aegis-vault-windows-x64.zip
             release-artifacts/aegis-vault-android.apk
+            release-artifacts/aegis-vault-android-arm64-v8a.apk
             release-artifacts/SHA256SUMS.txt

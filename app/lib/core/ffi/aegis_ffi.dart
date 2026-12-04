@@ -105,6 +105,25 @@ typedef _RecoverDart = ffi.Pointer<Utf8> Function(
   int,
 );
 
+typedef _ExportProtectedNative = ffi.Pointer<Utf8> Function(
+  ffi.Uint64,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Int64,
+);
+typedef _ExportProtectedDart = ffi.Pointer<Utf8> Function(
+  int,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  int,
+);
+
 class AegisFfiException implements Exception {
   final String message;
   const AegisFfiException(this.message);
@@ -131,6 +150,7 @@ class AegisFfi {
   late final _HandleStrTimeDart _searchItems;
   late final _HandleAndTimeDart _healthReport;
   late final _HandleAndTimeDart _exportBackup;
+  late final _ExportProtectedDart _exportProtected;
   late final _RecoverDart _recoverVault;
   late final _SingleStrDart _generatePassword;
   late final _GenPassphraseDart _generatePassphrase;
@@ -161,6 +181,9 @@ class AegisFfi {
         _lib.lookupFunction<_HandleAndTimeNative, _HandleAndTimeDart>('aegis_vault_health');
     _exportBackup =
         _lib.lookupFunction<_HandleAndTimeNative, _HandleAndTimeDart>('aegis_vault_export_backup');
+    _exportProtected = _lib.lookupFunction<_ExportProtectedNative, _ExportProtectedDart>(
+      'aegis_vault_export_protected',
+    );
     _recoverVault = _lib.lookupFunction<_RecoverNative, _RecoverDart>('aegis_vault_recover');
     _generatePassword =
         _lib.lookupFunction<_SingleStrNative, _SingleStrDart>('aegis_generate_password');
@@ -336,6 +359,35 @@ class AegisFfi {
     required int nowMs,
   }) {
     return _consumeJson(_exportBackup(handle, nowMs)) as Map<String, dynamic>;
+  }
+
+  Map<String, dynamic> exportProtectedArchive({
+    required int handle,
+    required String masterPassword,
+    String? accountSecretKey,
+    required String exportPassword,
+    required String format,
+    required String outputPath,
+    required int nowMs,
+  }) {
+    final pMaster = masterPassword.toNativeUtf8();
+    final pSk = accountSecretKey != null && accountSecretKey.isNotEmpty
+        ? accountSecretKey.toNativeUtf8()
+        : ffi.nullptr;
+    final pExportPw = exportPassword.toNativeUtf8();
+    final pFmt = format.toNativeUtf8();
+    final pOut = outputPath.toNativeUtf8();
+    try {
+      return _consumeJson(
+        _exportProtected(handle, pMaster, pSk, pExportPw, pFmt, pOut, nowMs),
+      ) as Map<String, dynamic>;
+    } finally {
+      calloc.free(pMaster);
+      if (pSk != ffi.nullptr) calloc.free(pSk);
+      calloc.free(pExportPw);
+      calloc.free(pFmt);
+      calloc.free(pOut);
+    }
   }
 
   String recoverVault({

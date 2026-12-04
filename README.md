@@ -17,10 +17,11 @@ Local-first, zero-knowledge password & account vault for **Windows, Android, and
 
 ## Repository Layout
 
+- `docs/USER_MANUAL.md` — End-user guide with Windows & Mobile UI snapshots.
 - `docs/CRYPTO_SPEC.md` — Cryptographic primitives, key hierarchy, and AAD contracts.
 - `docs/THREAT_MODEL.md` — Intrusion scenarios and layered mitigations.
 - `core/` — Rust workspace (`vault-crypto`, `vault-storage`, `vault-sync`, `vault-ffi`).
-- `app/` — Flutter client (`lib/` + native security bridges in `native_bridges/`).
+- `app/` — Flutter client (`lib/` + native security bridges in `windows/`, `android/`, `ios/`).
 
 ## Build & Test
 

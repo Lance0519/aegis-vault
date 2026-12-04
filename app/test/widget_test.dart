@@ -145,6 +145,35 @@ void main() {
       );
       expect(recoveredItem.login?.password, 'VeryStrong!Login#2026');
 
+      // 10. Password-protected CSV & XLSX AES-256 ZIP exports via live FFI
+      final csvZipPath = '${tempDir.path}${Platform.pathSeparator}export.csv.zip';
+      final xlsxZipPath = '${tempDir.path}${Platform.pathSeparator}export.xlsx.zip';
+      final exportPw = aegis.generatePassphrase(wordCount: 5, separator: '-');
+
+      final csvRes = aegis.exportProtectedArchive(
+        handle: reopened,
+        masterPassword: newPass,
+        exportPassword: exportPw,
+        format: 'csv',
+        outputPath: csvZipPath,
+        nowMs: now + 1000,
+      );
+      expect(csvRes['exported_count'], 1);
+      expect(File(csvZipPath).existsSync(), isTrue);
+      expect(String.fromCharCodes(File(csvZipPath).readAsBytesSync()).contains('VeryStrong!Login#2026'), isFalse);
+
+      final xlsxRes = aegis.exportProtectedArchive(
+        handle: reopened,
+        masterPassword: newPass,
+        exportPassword: exportPw,
+        format: 'xlsx',
+        outputPath: xlsxZipPath,
+        nowMs: now + 1100,
+      );
+      expect(xlsxRes['exported_count'], 1);
+      expect(File(xlsxZipPath).existsSync(), isTrue);
+      expect(String.fromCharCodes(File(xlsxZipPath).readAsBytesSync()).contains('VeryStrong!Login#2026'), isFalse);
+
       aegis.closeVault(reopened);
     } finally {
       if (tempDir.existsSync()) {

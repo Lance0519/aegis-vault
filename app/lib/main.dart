@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/state/vault_controller.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/auth/lock_screen.dart';
 import 'features/auth/setup_vault_screen.dart';
 import 'features/vault/vault_home_screen.dart';
@@ -19,11 +20,13 @@ class AegisVaultApp extends StatefulWidget {
 
 class _AegisVaultAppState extends State<AegisVaultApp> with WidgetsBindingObserver {
   late final VaultController _controller;
+  late final ThemeController _themeController;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _themeController = ThemeController()..load();
     _controller = VaultController()..initialize();
   }
 
@@ -43,38 +46,39 @@ class _AegisVaultAppState extends State<AegisVaultApp> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
+    _themeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Aegis Vault',
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF3B82F6),
-        scaffoldBackgroundColor: const Color(0xFF0B1120),
-        cardTheme: const CardThemeData(
-          color: Color(0xFF111827),
-          elevation: 2,
-        ),
-      ),
-      home: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          return switch (_controller.status) {
-            VaultStatus.loading => const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              ),
-            VaultStatus.uninitialized => SetupVaultScreen(controller: _controller),
-            VaultStatus.locked => LockScreen(controller: _controller),
-            VaultStatus.unlocked => VaultHomeScreen(controller: _controller),
-          };
-        },
-      ),
+    return ListenableBuilder(
+      listenable: _themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Aegis Vault',
+          debugShowCheckedModeBanner: false,
+          themeMode: _themeController.themeMode,
+          theme: _themeController.lightTheme,
+          darkTheme: _themeController.darkTheme,
+          home: ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) {
+              return switch (_controller.status) {
+                VaultStatus.loading => const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  ),
+                VaultStatus.uninitialized => SetupVaultScreen(controller: _controller),
+                VaultStatus.locked => LockScreen(controller: _controller),
+                VaultStatus.unlocked => VaultHomeScreen(
+                    controller: _controller,
+                    themeController: _themeController,
+                  ),
+              };
+            },
+          ),
+        );
+      },
     );
   }
 }

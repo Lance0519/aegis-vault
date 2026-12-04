@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 
 use crate::{
     error::StorageError,
+    export::{write_password_protected_export, ExportFormat, ExportRow},
     models::{
         EncryptedVaultBackup, ItemSummary, LockoutState, PasswordHealthReport, SecurityPolicy,
         StoredEncryptedRecord, VaultItemKind, VaultItemPayload,
@@ -527,6 +528,47 @@ impl VaultSession {
             header,
             records,
         })
+    }
+
+    /// Re-authenticates the user's Master Password and exports all active accounts
+    /// into an AES-256 password-protected `.csv.zip` or `.xlsx.zip` archive.
+    /// Zero plaintext files ever touch disk.
+    pub fn export_protected_archive<P: AsRef<Path>>(
+        &mut self,
+        master_password: &str,
+        account_secret_key: Option<&AccountSecretKey>,
+        export_password: &str,
+        format: ExportFormat,
+        output_path: P,
+        now_ms: i64,
+    ) -> Result<usize, StorageError> {
+        self.enforce_idle_timeout(now_ms)?;
+        let header = self.read_header()?;
+        // Mandatory re-authentication blocks opportunistic export on an unlocked device.
+        let _verified = unlock_vault_header(&header, master_password, account_secret_key)?;
+
+        let records = self.read_all_records()?;
+        let state = self.require_unlocked_mut()?;
+        state.last_activity_epoch_ms = now_ms;
+
+        let mut rows = Vec::new();
+        for rec in records.into_iter().filter(|r| !r.deleted) {
+            let pt = decrypt_record(
+                &state.vmk,
+                &state.header.vault_id,
+                &rec.item_id,
+                rec.revision,
+                rec.schema_version,
+                &rec.blob,
+            )?;
+            let payload: VaultItemPayload = serde_json::from_slice(&pt)
+                .map_err(|e| StorageError::Serialization(e.to_string()))?;
+            rows.push(ExportRow::from_payload(payload, rec.updated_at_epoch_ms));
+        }
+
+        rows.sort_by_key(|a| a.title.to_lowercase());
+        write_password_protected_export(&rows, format, export_password, output_path.as_ref())?;
+        Ok(rows.len())
     }
 
     /// Reads all raw encrypted records (used by `vault-sync` delta engine).
